@@ -94,9 +94,11 @@ cosmetic rounds down.
 
 ### 6. Write the report
 
-Write the report to `spring-boot-analysis-report.md` in the root of whatever
-was analyzed (a single module's root if scope was a module), unless the user
-names a different path. Use this exact structure:
+Write the report to `docs/flows/analysis/spring-boot-analysis-report.md`,
+relative to the root of whatever was analyzed (a single module's root if
+scope was a module) — creating the `docs/flows/analysis/` directory if it
+doesn't exist yet — unless the user names a different path. Use this exact
+structure:
 
 ```markdown
 # Spring Boot Analysis Report — <project/module name>
