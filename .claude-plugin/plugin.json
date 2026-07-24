@@ -1,0 +1,16 @@
+{
+  "name": "flows",
+  "description": "Collection of general-purpose workflow skills",
+  "version": "0.1.0",
+  "author": {
+    "name": "Joel Wickard",
+    "email": "jwickard@gmail.com"
+  },
+  "homepage": "https://github.com/jwickard/flows-marketplace",
+  "repository": "https://github.com/jwickard/flows-marketplace",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "workflows"
+  ]
+}

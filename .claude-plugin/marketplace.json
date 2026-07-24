@@ -1,0 +1,20 @@
+{
+  "name": "flows-marketplace",
+  "description": "Personal marketplace of Claude Code skills covering a range of workflows",
+  "owner": {
+    "name": "Joel Wickard",
+    "email": "jwickard@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "flows",
+      "description": "Collection of general-purpose workflow skills",
+      "version": "0.1.0",
+      "source": "./",
+      "author": {
+        "name": "Joel Wickard",
+        "email": "jwickard@gmail.com"
+      }
+    }
+  ]
+}
