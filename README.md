@@ -4,8 +4,12 @@ A personal Claude Code marketplace for various workflow skills.
 
 This marketplace currently ships one plugin:
 
-- **`flows`** — general-purpose skills collection. No skills defined yet — see
-  [`skills/README.md`](skills/README.md) for how to add one.
+- **`flows`** — general-purpose skills collection:
+  - [`spring-boot-analyzer`](skills/spring-boot-analyzer/SKILL.md) — analyzes
+    a Java Spring Boot codebase for anti-patterns and design problems,
+    producing a severity-ranked markdown report.
+
+  See [`skills/README.md`](skills/README.md) for how to add another one.
 
 ## Install
 
