@@ -19,9 +19,8 @@ highlights in the chat.
   `sqlite_execute`, and canned-query tools such as `findings_by_repo`).
   Confirm you can call `sqlite_get_catalog` before starting the analysis. If
   it's not available, stop and tell the user to configure it per
-  `~/Documents/mcp-sqlite/SCHEMA.md` — don't fall back to writing a separate
-  markdown
-  artifact instead.
+  `~/Documents/mcp-sqlite/SCHEMA.md` — don't fall back to writing a markdown
+  report file instead.
 - **A git remote.** The `repo` value used for every row this skill writes is
   derived from `git remote get-url origin`, normalized to `owner/repo` form
   (strip the protocol/host prefix and any trailing `.git`). If there's no
@@ -204,5 +203,4 @@ stating it as fact.
 After recording everything, call the `review_executive_summary` tool (or
 `sqlite_execute` the equivalent query) with this review's id and give the
 user a short chat summary (counts by severity and the 2-3 most important
-findings) — do not write or reference any standalone markdown
-artifact.
+findings) — do not write or reference any report file.
