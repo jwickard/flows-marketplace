@@ -1,6 +1,6 @@
 # Security Anti-Patterns
 
-These generally deserve the highest severities in the report, since the
+These generally deserve the highest severities among recorded findings, since the
 "why it matters" is usually a direct path to a breach rather than a slow
 accumulation of tech debt. Still calibrate: a hardcoded secret in a
 `@Profile("test")`/test-fixture class pointed at a local sandbox is not the
