@@ -19,9 +19,9 @@ highlights in the chat.
   `sqlite_execute`, and canned-query tools such as `findings_by_repo`).
   Confirm you can call `sqlite_get_catalog` before starting the analysis. If
   it's not available, stop and tell the user to configure it per
-  `~/Documents/mcp-sqlite/SCHEMA.md` — don't fall back to writing a markdown
-  report
-  file instead.
+  `~/Documents/mcp-sqlite/SCHEMA.md` — don't fall back to writing a separate
+  markdown
+  artifact instead.
 - **A git remote.** The `repo` value used for every row this skill writes is
   derived from `git remote get-url origin`, normalized to `owner/repo` form
   (strip the protocol/host prefix and any trailing `.git`). If there's no
@@ -48,13 +48,12 @@ Look at the build file for PMD, Checkstyle, SpotBugs, or ArchUnit
 configuration. If one or more are already wired into the build:
 
 - Run it (e.g. `mvn pmd:check`, `./gradlew checkstyleMain`, `mvn spotbugs:check`)
-  and fold real findings into your report alongside your own review — a
-  finding backed by an actual tool run is stronger evidence than manual
-  reading alone.
+  and fold real findings in alongside your own review — a finding backed by
+  an actual tool run is stronger evidence than manual reading alone.
 - Don't add new analyzer plugins or config to the project just to run this
   analysis. If nothing is configured, that's fine — proceed with the
-  checklist-driven manual review below and note in Methodology that no
-  static analyzer was available.
+  checklist-driven manual review below and note in the review's `limitations`
+  field (step 6) that no static analyzer was available.
 
 See [references/tools.md](references/tools.md) for exact commands per build
 tool and for grep-based fallback patterns you can use when no analyzer is
@@ -89,9 +88,9 @@ is).
 ### 4. Consolidate, don't enumerate every instance
 
 If the same anti-pattern shows up in 30 files (e.g. field injection is used
-everywhere), report it **once** as a single finding listing representative
+everywhere), record it **once** as a single finding listing representative
 locations and the total count, with a recommendation that addresses the
-pattern systemically. A report that lists the same issue 30 times is less
+pattern systemically. A finding that lists the same issue 30 times is less
 useful than one that says "found in 30 classes, e.g. X, Y, Z — recommend a
 lint rule to prevent recurrence." Reserve individual findings for issues that
 are genuinely distinct or uniquely severe.
@@ -205,5 +204,5 @@ stating it as fact.
 After recording everything, call the `review_executive_summary` tool (or
 `sqlite_execute` the equivalent query) with this review's id and give the
 user a short chat summary (counts by severity and the 2-3 most important
-findings) — do not write or reference any report
-file.
+findings) — do not write or reference any standalone markdown
+artifact.
