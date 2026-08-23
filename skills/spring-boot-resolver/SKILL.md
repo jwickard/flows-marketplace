@@ -1,6 +1,6 @@
 ---
 name: spring-boot-resolver
-description: Use this skill to pick the single highest-risk unresolved finding from a spring-boot-analyzer report and autonomously attempt a fix for it using the Superpowers development lifecycle (brainstorming, isolated worktree, plan, subagent-driven implementation, TDD, code review), finishing in a draft PR for a human to review. Trigger it when the user asks to "work the next finding", "try to fix the top issue from the analysis report", "propose a fix for the highest-risk problem", or when this is invoked by a scheduled task following up on a spring-boot-analyzer run. Always resolves exactly one finding per invocation and never merges automatically — the draft PR is a proposal, not a completed change.
+description: Use this skill to pick the single highest-risk unresolved finding recorded in the shared `arch-review.db` SQLite database (populated by spring-boot-analyzer) and autonomously attempt a fix for it using the Superpowers development lifecycle (brainstorming, isolated worktree, plan, subagent-driven implementation, TDD, code review), finishing in a draft PR for a human to review. Trigger it when the user asks to "work the next finding", "try to fix the top issue from the analysis findings", "propose a fix for the highest-risk problem", or when this is invoked by a scheduled task following up on a spring-boot-analyzer run. Always resolves exactly one finding per invocation and never merges automatically — the draft PR is a proposal, not a completed change.
 ---
 
 # Spring Boot Resolver
@@ -13,12 +13,18 @@ force-pushes, or discards anything on its own.
 
 ## Requirements — stop early if these aren't met
 
-- **A report to read from.** Expects
-  `docs/flows/analysis/spring-boot-analysis-report.md` (the default location
-  `spring-boot-analyzer` writes to) to already exist. If it's missing or
-  looks stale relative to recent commits, say so and stop — don't invent
-  findings or fall back to a fresh ad-hoc review; that's a different skill's
+- **The `mcp-sqlite` MCP tools.** This skill reads and updates findings by
+  calling the `mcp-sqlite` MCP server's tools (`sqlite_get_catalog`,
+  `sqlite_execute`, and the canned `findings_without_pr` query tool).
+  Confirm you can call `sqlite_get_catalog` before doing anything else. If
+  it's not available, stop and tell the user to configure it per
+  `~/Documents/mcp-sqlite/SCHEMA.md` — don't fall back to a markdown report
+  or invent findings from a fresh ad-hoc review; that's a different skill's
   job.
+- **At least one recorded finding for this repo.** Derive `repo` from `git
+  remote get-url origin` (normalized to `owner/repo`). If querying turns up
+  no open findings for this repo (see step 1 below), say so and stop —
+  don't invent findings or fall back to a fresh ad-hoc review.
 - **The Superpowers plugin.** This skill deliberately does not reimplement
   worktree setup, planning, TDD, or code review — it hands off to
   Superpowers' own skills (`brainstorming`, `using-git-worktrees`,
@@ -32,13 +38,41 @@ force-pushes, or discards anything on its own.
 
 ## Workflow
 
-### 1. Parse the report into findings
+### 1. Query open findings
 
-Read the report and extract each finding's ID (`[C-1]`, `[H-2]`, etc.),
-severity section, title, location(s), issue, why-it-matters, and
-recommendation. Keep them in report order within each severity — that order
-already reflects the analyzer's judgment about which instance of a pattern is
-most representative.
+Call the `findings_without_pr` tool. It returns open/in-progress findings
+with no PR yet, across **all** repos, in this shape:
+
+```sql
+select id, code, repo, severity, category, title, status, created_at
+from findings
+where status in ('open', 'in_progress')
+  and pr_url is null
+order by
+  case severity when 'Critical' then 0 when 'High' then 1 when 'Medium' then 2 else 3 end,
+  created_at asc
+```
+
+Derive this repo's identifier from `git remote get-url origin` (normalized
+to `owner/repo`), then filter the returned rows to only those whose `repo`
+column matches — the tool itself does not filter by repo. Keep the
+remaining rows in the order returned (severity, then oldest first); that
+ordering already reflects which finding to work on first. For the `title`,
+`issue`, `why_it_matters`, `recommendation`, and `service` fields not
+included in this tool's output, look them up with `sqlite_execute`:
+
+```sql
+select service, issue, why_it_matters, recommendation
+from findings
+where id = 42;
+```
+
+(Replace `42` with the finding's `id` from the filtered `findings_without_pr`
+results.) Also fetch its locations:
+
+```sql
+select file_path, line_number from finding_locations where finding_id = 42;
+```
 
 ### 2. Rule out findings already in flight or already decided
 
@@ -68,10 +102,10 @@ retried, that should be a deliberate ask, not something this skill infers.
 
 ### 3. Pick the next finding
 
-Walk severity order Critical → High → Medium → Low, taking the first finding
-in report order at each level that isn't ruled out by step 2. If every
-finding already has a branch or PR, or the report has zero findings, stop
-and report that clearly instead of inventing something to do.
+Walk the filtered, ordered rows from step 1, taking the first finding that
+isn't ruled out by step 2. If every finding already has a branch or PR, or
+step 1 returned zero findings for this repo, stop and report that clearly
+instead of inventing something to do.
 
 ### 4. Hand the finding to Superpowers as a pre-scoped brief
 
@@ -118,20 +152,37 @@ PR on a guess.
 merge / PR / keep / discard. Override that here: this skill's only valid
 outcome is opening a **draft PR**. Never merge, never discard the work.
 
-- Push the branch and open the PR with `gh pr create --draft`.
+- Push the branch and open the PR with `gh pr create --draft`, capturing its
+  number and URL from the command's output.
 - Title it with the `[<ID>] ...` convention from step 2, so future runs can
   detect it.
-- In the PR body, quote the finding's Issue and Why it matters from the
-  report, summarize what the change does, link back to the analysis report
-  path, and note explicitly that this is an automated proposal generated
-  from that finding and needs human review before merging — plus call out
-  any conservative judgment calls made per step 4.
+- In the PR body, quote the finding's `issue` and `why_it_matters` values
+  looked up in step 1, summarize what the change does, and note explicitly
+  that this is an automated proposal generated from that finding and needs
+  human review before merging — plus call out any conservative judgment
+  calls made per step 4.
+- Record the PR against the finding via `sqlite_execute`:
+
+  ```sql
+  UPDATE findings
+  SET pr_number = 123,
+      pr_url = 'https://github.com/owner/repo/pull/123',
+      status = 'in_progress',
+      updated_at = datetime('now')
+  WHERE id = 42;
+  ```
+
+  (Replace `123`/the URL with the values from `gh pr create --draft`'s
+  output, and `42` with the finding's `id` from step 1.) Marking the finding
+  `resolved` after merge is a separate, manual step for whoever merges the
+  PR — out of scope for this skill.
 
 ### 7. Report back
 
-Tell the user which finding was picked (ID, severity, title), the branch
-name, and the resulting PR URL — or, if step 3 or step 5 stopped early,
-exactly why (nothing left to work on, or what needs a human decision).
+Tell the user which finding was picked (`id`, `code`, severity, title), the
+branch name, and the resulting PR URL — or, if step 3 or step 5 stopped
+early, exactly why (nothing left to work on, or what needs a human
+decision).
 
 ## Why only one finding per run
 
