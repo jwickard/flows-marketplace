@@ -1,6 +1,6 @@
 ---
 name: spring-boot-analyzer
-description: Use this skill to analyze a Java Spring Boot codebase for anti-patterns, architecture problems, and design smells, recording severity-ranked findings in the shared `arch-review.db` SQLite database. Trigger it whenever the user asks to review, audit, assess, or "analyze" a Spring Boot (or general Java/Spring) application's code quality, architecture, or design — phrases like "review this Spring Boot service for issues", "what's wrong with this codebase", "audit our architecture", "check for anti-patterns/code smells", "give me a code quality report", or "second opinion on this module before we merge". Also use it whenever the user wants Java/Spring findings ranked by severity (Critical/High/Medium/Low), not just a free-form list.
+description: Use this skill to analyze a Java Spring Boot codebase for anti-patterns, architecture problems, and design smells, recording severity-ranked findings in the shared `arch-review.db` SQLite database. Trigger it whenever the user asks to review, audit, assess, or "analyze" a Spring Boot (or general Java/Spring) application's code quality, architecture, or design — phrases like "review this Spring Boot service for issues", "what's wrong with this codebase", "audit our architecture", "check for anti-patterns/code smells", "give me a code quality report", "check SOLID compliance", "find OCP/open-closed violations", "GoF pattern misuse", or "second opinion on this module before we merge". Also use it whenever the user wants Java/Spring findings ranked by severity (Critical/High/Medium/Low), not just a free-form list.
 ---
 
 # Spring Boot Anti-Pattern & Design Analysis
@@ -62,7 +62,7 @@ configured.
 
 Work through the codebase systematically — controllers, services,
 repositories/DAOs, config classes, domain/entity classes — rather than
-skimming randomly. Four reference files hold the detailed checklists; read
+skimming randomly. Five reference files hold the detailed checklists; read
 whichever apply to what you find:
 
 - [references/architecture.md](references/architecture.md) — layering
@@ -77,6 +77,11 @@ whichever apply to what you find:
 - [references/code-smells.md](references/code-smells.md) — exception
   swallowing, oversized methods/classes, duplication, mutable static state,
   weak test coverage signals.
+- [references/solid-design.md](references/solid-design.md) — SOLID principle
+  violations and GoF pattern misuse, at both class level (type-switches
+  instead of Strategy, DIP/ISP/LSP breaks) and service level (OCP applied to
+  microservice boundaries — orchestrators that must be modified for every
+  new integration, missing extension points, candidates for Strangler Fig).
 
 Each reference file lists concrete things to grep or read for, why each one
 matters, and which severity it typically warrants — use that as a default,
@@ -101,8 +106,8 @@ Use this rubric consistently across all findings:
 | Severity | Meaning | Examples |
 |---|---|---|
 | **Critical** | Actively exposes the app to a security breach, data loss/corruption, or production outage | Hardcoded production credentials, SQL built via string concatenation, missing authorization on a sensitive endpoint, unbounded resource leak that crashes under load |
-| **High** | Not currently being exploited, but a serious correctness or architecture problem | Missing transactional boundaries around multi-step writes, N+1 queries on a hot path, business logic embedded directly in controllers bypassing the service layer, circular dependencies between core modules |
-| **Medium** | Maintainability/design smell that raises risk over time without threatening correctness today | Field injection, God classes/services, inconsistent exception handling, missing tests on core business logic, config/magic-number sprawl |
+| **High** | Not currently being exploited, but a serious correctness or architecture problem | Missing transactional boundaries around multi-step writes, N+1 queries on a hot path, business logic embedded directly in controllers bypassing the service layer, circular dependencies between core modules, service-level OCP violation (a shared orchestrator that must be modified/redeployed for every new integration) |
+| **Medium** | Maintainability/design smell that raises risk over time without threatening correctness today | Field injection, God classes/services, inconsistent exception handling, missing tests on core business logic, config/magic-number sprawl, class-level OCP violation (type-switch that grows per new case), SRP/DIP violations |
 | **Low** | Style or minor consistency issue | Naming inconsistencies, minor duplication, non-idiomatic but functionally fine Spring usage |
 
 When a finding could plausibly sit at two levels, let *blast radius* decide:
@@ -176,6 +181,13 @@ Derive `repo` as described in Requirements (e.g. `owner/repo`). Then:
 
    (Replace `42` with the actual `review_id` from step 1, and `'C-1'` with
    the correct next code for that severity in this review.)
+
+   The `category` column has a hard CHECK constraint — it only accepts
+   `Architecture`, `Spring Misuse`, `Security`, or `Code Smell`. File
+   anything from `solid-design.md` (SOLID violations, OCP at class or
+   service level, GoF pattern misuse) under `Architecture`, and make the
+   SOLID/GoF angle explicit in the `title` (e.g. "OCP violation: ...") so
+   it's distinguishable when scanning results.
 
 4. **Insert one `finding_locations` row per location** (or per representative
    location, for a consolidated finding). Look up the `finding_id` by the
