@@ -5,7 +5,7 @@ description: Use this skill to pick the single highest-risk unresolved finding r
 
 # Spring Boot Resolver
 
-Turns one finding from a `spring-boot-analyzer` report into a real, reviewed
+Turns one finding recorded by `spring-boot-analyzer` into a real, reviewed
 code change proposal — without a human steering the coding session. It picks
 the work, runs the Superpowers lifecycle to build it, and stops at a draft
 PR. It never touches more than one finding per run, and it never merges,
@@ -57,9 +57,9 @@ Derive this repo's identifier from `git remote get-url origin` (normalized
 to `owner/repo`), then filter the returned rows to only those whose `repo`
 column matches — the tool itself does not filter by repo. Keep the
 remaining rows in the order returned (severity, then oldest first); that
-ordering already reflects which finding to work on first. For the `title`,
-`issue`, `why_it_matters`, `recommendation`, and `service` fields not
-included in this tool's output, look them up with `sqlite_execute`:
+ordering already reflects which finding to work on first. For the `issue`,
+`why_it_matters`, `recommendation`, and `service` fields not included in
+this tool's output, look them up with `sqlite_execute`:
 
 ```sql
 select service, issue, why_it_matters, recommendation
