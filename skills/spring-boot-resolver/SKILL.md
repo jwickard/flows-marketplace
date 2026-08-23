@@ -77,21 +77,29 @@ select file_path, line_number from finding_locations where finding_id = 42;
 ### 2. Rule out findings already in flight or already decided
 
 Before picking anything, find out what's already been tried so the same
-finding doesn't get proposed twice. Use the finding ID as the shared tag
-across branch names and PR titles:
+finding doesn't get proposed twice. Use the finding's DB `id` — not
+`code` — as the shared tag across branch names and PR titles. `code` (e.g.
+`H-2`) is only unique *within one review*: `spring-boot-analyzer` restarts
+numbering at 1 per severity on every run, so two unrelated findings in the
+same repo from different analyzer runs can share the same `code`. `id` is
+the numeric primary key and is unique across the entire database, so it's
+safe to use for detecting prior attempts.
 
-- **Branch convention:** `analysis-fix/<id-lowercase>-<kebab-slug>`, e.g.
-  `analysis-fix/h-2-stop-swallowing-transition-failures`.
-- **PR title convention:** `[<ID>] <short description>`, e.g.
-  `[H-2] Stop swallowing runtime transition failures in BhnWebhookService`.
+- **Branch convention:** `analysis-fix/<id>-<kebab-slug>`, e.g.
+  `analysis-fix/137-stop-swallowing-transition-failures`.
+- **PR title convention:** `[F<id>] <short description>`, e.g.
+  `[F137] Stop swallowing runtime transition failures in BhnWebhookService`.
+  Mention the finding's `code` and severity in the PR body for human
+  readability (e.g. "originally flagged as H-2"), but never rely on `code`
+  for matching.
 
 Check both, across *all* states, not just open ones:
 
 ```bash
 git fetch --all --prune
-git branch -a | grep -i "analysis-fix/<id-lowercase>-"
+git branch -a | grep -i "analysis-fix/<id>-"
 gh pr list --state all --json title,number,state \
-  --jq '.[] | select(.title | test("\\[<ID>\\]"; "i"))'
+  --jq '.[] | select(.title | test("\\[F<id>\\]"; "i"))'
 ```
 
 A match in either place — open, closed, or merged — means a human has
@@ -155,7 +163,7 @@ outcome is opening a **draft PR**. Never merge, never discard the work.
 
 - Push the branch and open the PR with `gh pr create --draft`, capturing its
   number and URL from the command's output.
-- Title it with the `[<ID>] ...` convention from step 2, so future runs can
+- Title it with the `[F<id>] ...` convention from step 2, so future runs can
   detect it.
 - In the PR body, quote the finding's `issue` and `why_it_matters` values
   looked up in step 1, summarize what the change does, and note explicitly
