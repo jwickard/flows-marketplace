@@ -1,6 +1,6 @@
 ---
 name: spring-boot-resolver
-description: Use this skill to pick the single highest-risk unresolved finding recorded in the shared `arch-review.db` SQLite database (populated by spring-boot-analyzer) and autonomously attempt a fix for it using the Superpowers development lifecycle (brainstorming, isolated worktree, plan, subagent-driven implementation, TDD, code review), finishing in a draft PR for a human to review. Trigger it when the user asks to "work the next finding", "try to fix the top issue from the analysis findings", "propose a fix for the highest-risk problem", or when this is invoked by a scheduled task following up on a spring-boot-analyzer run. Always resolves exactly one finding per invocation and never merges automatically — the draft PR is a proposal, not a completed change.
+description: Use this skill to pick the single highest-risk unresolved finding recorded in the shared `arch-review.db` SQLite database (populated by spring-boot-analyzer) and autonomously attempt a fix for it using the Superpowers development lifecycle (brainstorming, isolated worktree, plan, subagent-driven implementation, TDD, code review), finishing in a draft PR for a human to review. Trigger it when the user asks to "work the next finding", "try to fix the top issue from the analysis findings", "propose a fix for the highest-risk problem", or when this is invoked by a scheduled task following up on a spring-boot-analyzer run. Always resolves exactly one finding per invocation, keeps at most one resolver-created PR open per repo at a time, and never merges automatically — the draft PR is a proposal, not a completed change.
 ---
 
 # Spring Boot Resolver
@@ -8,8 +8,9 @@ description: Use this skill to pick the single highest-risk unresolved finding r
 Turns one finding recorded by `spring-boot-analyzer` into a real, reviewed
 code change proposal — without a human steering the coding session. It picks
 the work, runs the Superpowers lifecycle to build it, and stops at a draft
-PR. It never touches more than one finding per run, and it never merges,
-force-pushes, or discards anything on its own.
+PR. It never touches more than one finding per run, never has more than one
+of its own PRs open per repo at a time, and never merges, force-pushes, or
+discards anything on its own.
 
 ## Requirements — stop early if these aren't met
 
@@ -23,7 +24,7 @@ force-pushes, or discards anything on its own.
   job.
 - **At least one recorded finding for this repo.** Derive `repo` from `git
   remote get-url origin` (normalized to `owner/repo`). If querying turns up
-  no open findings for this repo (see step 1 below), say so and stop —
+  no open findings for this repo (see step 2 below), say so and stop —
   don't invent findings or fall back to a fresh ad-hoc review.
 - **The Superpowers plugin.** This skill deliberately does not reimplement
   worktree setup, planning, TDD, or code review — it hands off to
@@ -38,7 +39,26 @@ force-pushes, or discards anything on its own.
 
 ## Workflow
 
-### 1. Query open findings
+### 1. Check for an already-open resolver PR in this repo
+
+This skill keeps at most one of its own PRs open per repo at a time. Before
+looking at findings at all, derive `repo` from `git remote get-url origin`
+(normalized to `owner/repo`), then check whether an open PR from a previous
+run already exists:
+
+```bash
+gh pr list --state open --json title,number,url,headRefName \
+  --jq '.[] | select((.headRefName | test("^analysis-fix/")) or (.title | test("^\\[F\\d+\\]")))'
+```
+
+This matches on the resolver's own branch/title convention (see step 3), not
+on every open PR in the repo — an unrelated human PR shouldn't block this
+skill from working. If this returns any row, stop immediately: don't query
+findings, don't pick anything, don't touch git. Report which PR is still
+open (number and URL) and that this run is skipping work until it's merged
+or closed. Only continue to step 2 if no such PR is open.
+
+### 2. Query open findings
 
 Call the `findings_without_pr` tool. It returns open/in-progress findings
 with no PR yet, across **all** repos, in this shape:
@@ -74,7 +94,7 @@ results.) Also fetch its locations:
 select file_path, line_number from finding_locations where finding_id = 42;
 ```
 
-### 2. Rule out findings already in flight or already decided
+### 3. Rule out findings already in flight or already decided
 
 Before picking anything, find out what's already been tried so the same
 finding doesn't get proposed twice. Use the finding's DB `id` — not
@@ -108,14 +128,14 @@ closed/rejected PR means a human decided against this fix, and re-proposing
 it silently overrides that decision. If someone wants a specific finding
 retried, that should be a deliberate ask, not something this skill infers.
 
-### 3. Pick the next finding
+### 4. Pick the next finding
 
-Walk the filtered, ordered rows from step 1, taking the first finding that
-isn't ruled out by step 2. If every finding already has a branch or PR, or
-step 1 returned zero findings for this repo, stop and report that clearly
+Walk the filtered, ordered rows from step 2, taking the first finding that
+isn't ruled out by step 3. If every finding already has a branch or PR, or
+step 2 returned zero findings for this repo, stop and report that clearly
 instead of inventing something to do.
 
-### 4. Hand the finding to Superpowers as a pre-scoped brief
+### 5. Hand the finding to Superpowers as a pre-scoped brief
 
 Superpowers normally opens with `brainstorming` — an interactive,
 back-and-forth design conversation with a human. There's no human here, so
@@ -139,7 +159,7 @@ mid-session:
   something a reviewer should confirm — rather than silently committing to
   a guess.
 
-### 5. Run the rest of the lifecycle normally
+### 6. Run the rest of the lifecycle normally
 
 `using-git-worktrees` → `writing-plans` →
 `subagent-driven-development`/`executing-plans` →
@@ -155,7 +175,7 @@ no clear right answer — stop there. Leave the worktree and branch in place,
 and report what's blocking it rather than forcing the process through to a
 PR on a guess.
 
-### 6. Finish with a draft PR — never a merge
+### 7. Finish with a draft PR — never a merge
 
 `finishing-a-development-branch` normally offers a human a choice between
 merge / PR / keep / discard. Override that here: this skill's only valid
@@ -163,13 +183,13 @@ outcome is opening a **draft PR**. Never merge, never discard the work.
 
 - Push the branch and open the PR with `gh pr create --draft`, capturing its
   number and URL from the command's output.
-- Title it with the `[F<id>] ...` convention from step 2, so future runs can
-  detect it.
+- Title it with the `[F<id>] ...` convention from step 3, so future runs can
+  detect it (both here and in step 1's already-open-PR check).
 - In the PR body, quote the finding's `issue` and `why_it_matters` values
-  looked up in step 1, summarize what the change does, and note explicitly
+  looked up in step 2, summarize what the change does, and note explicitly
   that this is an automated proposal generated from that finding and needs
   human review before merging — plus call out any conservative judgment
-  calls made per step 4.
+  calls made per step 5.
 - Record the PR against the finding via `sqlite_execute`:
 
   ```sql
@@ -182,16 +202,17 @@ outcome is opening a **draft PR**. Never merge, never discard the work.
   ```
 
   (Replace `123`/the URL with the values from `gh pr create --draft`'s
-  output, and `42` with the finding's `id` from step 1.) Marking the finding
+  output, and `42` with the finding's `id` from step 2.) Marking the finding
   `resolved` after merge is a separate, manual step for whoever merges the
   PR — out of scope for this skill.
 
-### 7. Report back
+### 8. Report back
 
 Tell the user which finding was picked (`id`, `code`, severity, title), the
-branch name, and the resulting PR URL — or, if step 3 or step 5 stopped
-early, exactly why (nothing left to work on, or what needs a human
-decision).
+branch name, and the resulting PR URL — or, if step 1 skipped the whole run
+because a resolver PR was already open, or step 4 or step 6 stopped early,
+exactly why (an existing PR is still open, nothing left to work on, or what
+needs a human decision).
 
 ## Why only one finding per run
 
@@ -200,3 +221,12 @@ harder to revert independently if one part turns out wrong. Since this runs
 unattended and repeatedly (e.g. on a schedule), the natural way to eventually
 work through the whole backlog is many small, separately-reviewable PRs over
 many runs — not one large one per run.
+
+## Why only one open PR per repo at a time
+
+If this skill kept opening new PRs on every scheduled run regardless of
+what's still outstanding, a slow reviewer would end up facing a growing pile
+of unreviewed automated PRs, and reverting or re-running becomes harder to
+reason about. Capping it at one open resolver PR per repo means the backlog
+drains at the pace humans actually review it, and there's never more than
+one automated proposal competing for attention at once.
