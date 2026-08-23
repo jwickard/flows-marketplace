@@ -39,7 +39,8 @@ see what module structure exists (multi-module Maven/Gradle builds should be
 noted, since layering issues often hide at module boundaries).
 
 If the user didn't say where to look, default to the whole repository but
-mention in the report's Methodology section exactly what was in scope.
+record exactly what was in scope in the `reviews.scope` value written in
+step 6.
 
 ### 2. Check for existing static analysis tooling
 
@@ -97,7 +98,7 @@ are genuinely distinct or uniquely severe.
 
 ### 5. Assign severity
 
-Use this rubric consistently across the report:
+Use this rubric consistently across all findings:
 
 | Severity | Meaning | Examples |
 |---|---|---|
