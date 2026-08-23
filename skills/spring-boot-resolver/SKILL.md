@@ -125,10 +125,11 @@ mid-session:
   don't fold them into this change.
 - **Bias conservative when genuinely ambiguous.** If answering a
   brainstorming question would require a business-rule judgment call that
-  isn't inferable from the code or the report (e.g. "should this retry 3
-  times or 5?" with no precedent either way), pick the smallest, safest
-  option and call it out explicitly in the PR description as something a
-  reviewer should confirm — rather than silently committing to a guess.
+  isn't inferable from the code or the recorded finding (e.g. "should this
+  retry 3 times or 5?" with no precedent either way), pick the smallest,
+  safest option and call it out explicitly in the PR description as
+  something a reviewer should confirm — rather than silently committing to
+  a guess.
 
 ### 5. Run the rest of the lifecycle normally
 
