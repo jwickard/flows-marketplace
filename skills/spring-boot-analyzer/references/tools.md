@@ -70,6 +70,20 @@ grep -rn "static [^f].*;" --include="*.java" | grep -v "static final"
 # Missing tests: for each *Service.java, check whether a matching *ServiceTest.java exists
 find . -name "*Service.java" -not -path "*/test/*"
 find . -name "*ServiceTest.java" -o -name "*ServiceTests.java"
+
+# OCP candidates: type-switches/if-else chains dispatching on an enum or type code
+grep -rn "switch\s*(" --include="*.java" -A1 | grep -B1 "case "
+grep -rln "instanceof" --include="*.java"
+
+# DIP candidates: concrete instantiation of collaborators inside business logic
+# (filter out plain collections/DTOs manually — this is a coarse starting point)
+grep -rn "new \(Http\|Rest\|Jdbc\|.*Client\|.*Sdk\)" --include="*.java"
+
+# ISP candidates: interfaces with a large method count (read manually, no hard threshold)
+grep -rln "^interface \|^public interface " --include="*.java"
+
+# LSP candidates: overrides that narrow the contract instead of fulfilling it
+grep -rn "UnsupportedOperationException" --include="*.java"
 ```
 
 Adjust patterns to the project's actual naming conventions (e.g. `Impl`
