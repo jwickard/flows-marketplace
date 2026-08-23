@@ -1,9 +1,9 @@
 ---
-name: spring-boot-fix-proposer
+name: spring-boot-resolver
 description: Use this skill to pick the single highest-risk unresolved finding from a spring-boot-analyzer report and autonomously attempt a fix for it using the Superpowers development lifecycle (brainstorming, isolated worktree, plan, subagent-driven implementation, TDD, code review), finishing in a draft PR for a human to review. Trigger it when the user asks to "work the next finding", "try to fix the top issue from the analysis report", "propose a fix for the highest-risk problem", or when this is invoked by a scheduled task following up on a spring-boot-analyzer run. Always resolves exactly one finding per invocation and never merges automatically — the draft PR is a proposal, not a completed change.
 ---
 
-# Spring Boot Fix Proposer
+# Spring Boot Resolver
 
 Turns one finding from a `spring-boot-analyzer` report into a real, reviewed
 code change proposal — without a human steering the coding session. It picks
