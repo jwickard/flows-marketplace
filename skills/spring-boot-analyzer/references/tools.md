@@ -23,8 +23,8 @@ configured:
 
 If a run fails because of an unrelated build error (missing dependency,
 compile error unrelated to this analysis), don't try to fix the build —
-note in Methodology that the tool couldn't be run and fall back to manual
-review.
+note in the review's `limitations` field that the tool couldn't be run and
+fall back to manual review.
 
 ## When nothing is configured: grep-based fallback checks
 
